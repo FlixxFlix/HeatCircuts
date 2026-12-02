@@ -1,0 +1,18 @@
+# Tacker-Clip für Fußbodenheizungsrohre (Ø 12–18 mm)
+
+Parametrisches OpenSCAD-Modell (`tacker_clip.scad`), druckbar flach liegend ohne Stützen.
+
+| Datei | Inhalt |
+|---|---|
+| `tacker_clip_12-18mm.stl` | 1 Clip, 41 mm hoch, Innenweite 19 mm, 5 mm stark |
+| `tacker_clip_12-18mm_20stk.stl` | 20 Clips als Druckplatte (≈ 200 × 180 mm) |
+
+## Druckempfehlung
+- Material: **PETG** (oder ASA / PA). Kein PLA: Tg ≈ 55–60 °C, Kriechen beim Funktions-/Belegreifheizen.
+- 0,2 mm Schicht, 0,4 mm Düse, **100 % Infill** (bzw. 5+ Perimeter), keine Stützen.
+
+## Anpassen
+```
+openscad -o clip.stl -D pipe_d=16 -D thick=6 tacker_clip.scad
+openscad -o batch.stl -D count=30 tacker_clip.scad
+```
