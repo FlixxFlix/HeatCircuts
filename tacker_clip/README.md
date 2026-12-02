@@ -4,10 +4,10 @@ Parametrisches OpenSCAD-Modell (`tacker_clip.scad`), druckbar flach liegend ohne
 
 | Datei | Inhalt |
 |---|---|
-| `tacker_clip_12-18mm.stl` | 1 Clip, 41 mm hoch, Innenweite 19 mm, 5 mm stark |
-| `tacker_clip_12-18mm_20stk.stl` | 20 Clips als Druckplatte (≈ 200 × 180 mm) |
-| `tacker_clip_16mm.stl` | 1 Clip für 16-mm-Rohr, Innenweite 17 mm, Flügel = Anschlag auf Folie |
-| `tacker_clip_16mm_20stk.stl` | 20 Clips 16 mm als Druckplatte |
+| `tacker_clip_16mm.stl` | 1 Clip für 16-mm-Rohr: 41 mm hoch, Innenweite 17 mm, 4 mm dick |
+| `tacker_clip_16mm_20stk.stl` | 20 Clips als Druckplatte (≈ 200 × 180 mm) |
+
+Andere Rohrdurchmesser: `-D pipe_d=…` (Standard im Modell: 16 mm, 4 mm dick).
 
 ## Druckempfehlung
 - Material: **PLA** reicht – der Clip muss das Rohr nur bis zum Einbringen des Estrichs halten; aufgeheizt wird erst, wenn der Estrich ausgehärtet ist und das Rohr selbst fixiert. PETG nur, wenn die Clips Tage/Wochen in praller Sonne liegen.

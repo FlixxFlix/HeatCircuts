@@ -11,14 +11,14 @@
 // =====================================================================
 
 /* [Rohr] */
-pipe_d      = 18;     // größter Rohr-Ø, den der Clip aufnehmen soll [mm]
+pipe_d      = 16;     // größter Rohr-Ø, den der Clip aufnehmen soll [mm]
 side_gap    = 0.5;    // seitliches Spiel je Seite [mm]
 
 /* [Grundform] */
 total_h     = 41;     // Gesamthöhe Bogenscheitel -> Spitze [mm]
 wall        = 3.0;    // Wandstärke Bogen [mm]
 leg_w       = 3.0;    // Breite Schenkel [mm]
-thick       = 5.0;    // Materialstärke = Druckhöhe (Z) [mm]
+thick       = 4.0;    // Materialstärke = Druckhöhe (Z) [mm]
 
 /* [Anschlagflügel] */
 wing_y      = 22;     // Unterkante Flügel über Spitze [mm]
