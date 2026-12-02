@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Klipper Konsole</title>
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+<style>
+:root{
+  --bg:#f4f5f7; --panel:#ffffff; --panel2:#eef0f3; --text:#1b1f24; --muted:#5d6670; --border:#d7dbe0;
+  --accent:#1f6feb; --accent-text:#ffffff; --ok:#1a7f37; --warn:#b26b00; --err:#c62828; --con-bg:#0f1318; --con-text:#d7e0ea;
+  --btn:#ffffff; --btn-hover:#f0f3f7; --danger-bg:#fdecec;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1116; --panel:#161b22; --panel2:#1d232c; --text:#e6edf3; --muted:#8b96a3; --border:#2b333d;
+    --accent:#4c8dff; --accent-text:#0b0f14; --ok:#3fb950; --warn:#d29922; --err:#f85149; --con-bg:#0a0d11; --con-text:#cfd8e3;
+    --btn:#1d232c; --btn-hover:#252d38; --danger-bg:#2a1416;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1116; --panel:#161b22; --panel2:#1d232c; --text:#e6edf3; --muted:#8b96a3; --border:#2b333d;
+  --accent:#4c8dff; --accent-text:#0b0f14; --ok:#3fb950; --warn:#d29922; --err:#f85149; --con-bg:#0a0d11; --con-text:#cfd8e3;
+  --btn:#1d232c; --btn-hover:#252d38; --danger-bg:#2a1416;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+header h1{font-size:16px;margin:0 8px 0 0;font-weight:650}
+input,select{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 8px;font:inherit}
+input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+button{font:inherit;cursor:pointer;border-radius:6px;border:1px solid var(--border);background:var(--btn);color:var(--text);padding:6px 10px}
+button:hover{background:var(--btn-hover)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text);font-weight:600}
+button.danger{border-color:var(--err);color:var(--err)}
+button.estop{background:var(--err);border-color:var(--err);color:#fff;font-weight:700;letter-spacing:.03em}
+button:disabled{opacity:.45;cursor:not-allowed}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:var(--panel2);border:1px solid var(--border);font-size:12.5px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.err{background:var(--err)}
+.spacer{flex:1}
+main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;padding:14px 16px;max-width:1500px;margin:0 auto}
+@media (max-width:980px){main{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.col.side{position:sticky;top:64px;align-self:start;max-height:calc(100vh - 78px);overflow:auto}
+@media (max-width:980px){.col.side{position:static;max-height:none;overflow:visible}}
+.mtab td{text-align:center;font:11.5px ui-monospace,Menlo,monospace;padding:4px 2px;border:1px solid var(--panel)}
+section{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px;min-width:0}
+section h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px;font-weight:650;display:flex;align-items:center;gap:8px}
+.cmds{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.cmd{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:8px 10px;min-height:58px}
+.cmd code{font:600 12.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--accent);word-break:break-all}
+.cmd span{font-size:12px;color:var(--muted)}
+.cmd.danger{background:var(--danger-bg);border-color:var(--err)}
+.cmd.danger code{color:var(--err)}
+.status-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.stat{background:var(--panel2);border-radius:8px;padding:8px 10px}
+.stat .k{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.stat .v{font:600 16px ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+#console{background:var(--con-bg);color:var(--con-text);font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;height:380px;overflow:auto;border-radius:8px;padding:8px 10px;white-space:pre-wrap;word-break:break-word}
+#console .sent{color:#7fb4ff}#console .err{color:#ff7b72}#console .ok{color:#7ee787}#console .sys{color:#8b96a3;font-style:italic}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row input[type=text]{flex:1;min-width:160px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.jog{display:grid;grid-template-columns:repeat(3,52px);gap:6px}
+.jog button{height:44px;padding:0;font-weight:600}
+.seg button.active{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.steps{counter-reset:s;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:26px 1fr;gap:8px;align-items:start}
+.steps li::before{content:counter(s);width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-text);display:grid;place-items:center;font-weight:700;font-size:12px;margin-top:2px}
+.steps p{margin:0 0 4px}
+.muted{color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid var(--border);text-align:left;font-size:13px}
+th{color:var(--muted);font-weight:600}
+#testz{display:none;border:2px solid var(--warn)}
+#testz.active{display:block}
+#mesh{width:100%;height:340px}
+.small{font-size:12px}
+details summary{cursor:pointer;color:var(--muted)}
+.tag{font-size:11px;padding:1px 6px;border-radius:4px;background:var(--panel2);color:var(--muted);border:1px solid var(--border)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Klipper Konsole</h1>
+  <label class="small muted" for="host">Host</label>
+  <input id="host" size="16" value="192.168.2.117" aria-label="Moonraker Host">
+  <button id="connectBtn" class="primary">Verbinden</button>
+  <span class="pill"><span id="wsDot" class="dot"></span><span id="wsState">getrennt</span></span>
+  <span class="pill"><span id="kDot" class="dot"></span><span id="kState">Klippy: –</span></span>
+  <span class="spacer"></span>
+  <button id="themeBtn" title="Hell/Dunkel umschalten">Hell/Dunkel</button>
+  <button class="estop" id="estop" title="M112 – sofortiger Not-Halt, danach FIRMWARE_RESTART nötig">NOT-AUS</button>
+</header>
+
+<main>
+<div class="col">
+
+  <section>
+    <h2>Status</h2>
+    <div class="status-grid">
+      <div class="stat"><div class="k">Düse</div><div class="v" id="sExt">–</div></div>
+      <div class="stat"><div class="k">Bett</div><div class="v" id="sBed">–</div></div>
+      <div class="stat"><div class="k">Position X/Y/Z</div><div class="v" id="sPos">–</div></div>
+      <div class="stat"><div class="k">Referenziert</div><div class="v" id="sHomed">–</div></div>
+      <div class="stat"><div class="k">Z-Offset (Gcode)</div><div class="v" id="sZoff">–</div></div>
+      <div class="stat"><div class="k">Mesh-Profil</div><div class="v" id="sMesh">–</div></div>
+      <div class="stat"><div class="k">Druckstatus</div><div class="v" id="sPrint">–</div></div>
+      <div class="stat"><div class="k">Probe</div><div class="v" id="sProbe">–</div></div>
+    </div>
+  </section>
+
+  <section id="testz">
+    <h2>PROBE_CALIBRATE / Papiertest aktiv <span class="tag" id="tzPos"></span></h2>
+    <p class="small muted" style="margin:0 0 8px">Blatt Papier unter die Düse. Mit TESTZ absenken, bis das Papier beim Hin- und Herschieben leicht kratzt. Dann ACCEPT und anschließend SAVE_CONFIG.</p>
+    <div class="row">
+      <button data-gc="TESTZ Z=-1">−1</button>
+      <button data-gc="TESTZ Z=-0.1">−0.1</button>
+      <button data-gc="TESTZ Z=-0.025">−0.025</button>
+      <button data-gc="TESTZ Z=+0.025">+0.025</button>
+      <button data-gc="TESTZ Z=+0.1">+0.1</button>
+      <button data-gc="TESTZ Z=+1">+1</button>
+      <button data-gc="TESTZ Z=-">bisect −</button>
+      <button data-gc="TESTZ Z=+">bisect +</button>
+      <button class="primary" data-gc="ACCEPT">ACCEPT</button>
+      <button class="danger" data-gc="ABORT">ABORT</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Empfohlener Ablauf: Bett einrichten</h2>
+    <ol class="steps">
+      <li><div><p><b>Aufheizen</b> auf Druckbedingungen, 5 min warten (Bett dehnt sich).</p>
+        <div class="row"><button data-gc="M140 S60&#10;M104 S150">Bett 60 °C, Düse 150 °C</button></div></div></li>
+      <li><div><p><b>Referenzfahrt</b></p><div class="row"><button data-gc="G28">G28</button></div></div></li>
+      <li><div><p><b>Schrauben nivellieren</b> – Ausgabe unten in der Tabelle, Schrauben drehen, wiederholen bis alle ≈ 00:00–00:05.</p>
+        <div class="row"><button data-gc="SCREWS_TILT_CALCULATE">SCREWS_TILT_CALCULATE</button></div></div></li>
+      <li><div><p><b>Z-Offset der Probe</b> (Papiertest, Panel oben erscheint automatisch), danach speichern.</p>
+        <div class="row"><button data-gc="G28&#10;PROBE_CALIBRATE">G28 + PROBE_CALIBRATE</button><button class="danger" data-confirm="1" data-gc="SAVE_CONFIG">SAVE_CONFIG</button></div></div></li>
+      <li><div><p><b>Bed Mesh</b> messen, als <code>default</code> speichern.</p>
+        <div class="row"><button data-gc="G28&#10;BED_MESH_CALIBRATE PROFILE=default">G28 + BED_MESH_CALIBRATE</button><button class="danger" data-confirm="1" data-gc="SAVE_CONFIG">SAVE_CONFIG</button></div></div></li>
+      <li><div><p class="muted small">Im <code>START_PRINT</code>-Makro muss das Mesh geladen werden: <code>BED_MESH_PROFILE LOAD=default</code> (oder dort jedes Mal <code>BED_MESH_CALIBRATE</code>). Prüfe das unter „Makros“ → Konsole <code>HELP</code>.</p></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Referenzfahrt &amp; Bewegung</h2>
+    <div class="cmds" id="g-home"></div>
+    <div class="row" style="margin-top:12px;align-items:flex-start;gap:18px">
+      <div>
+        <div class="small muted" style="margin-bottom:4px">XY-Jog</div>
+        <div class="jog">
+          <span></span><button data-jog="Y" data-dir="1">Y+</button><span></span>
+          <button data-jog="X" data-dir="-1">X−</button><button data-gc="G28 X Y" title="X und Y referenzieren">⌂ XY</button><button data-jog="X" data-dir="1">X+</button>
+          <span></span><button data-jog="Y" data-dir="-1">Y−</button><span></span>
+        </div>
+      </div>
+      <div>
+        <div class="small muted" style="margin-bottom:4px">Z-Jog</div>
+        <div class="jog" style="grid-template-columns:52px">
+          <button data-jog="Z" data-dir="1">Z+</button>
+          <button data-gc="G28 Z" title="Z referenzieren">⌂ Z</button>
+          <button data-jog="Z" data-dir="-1">Z−</button>
+        </div>
+      </div>
+      <div>
+        <div class="small muted" style="margin-bottom:4px">Schrittweite [mm]</div>
+        <div class="row seg" id="stepSeg">
+          <button data-step="0.1">0.1</button><button data-step="1">1</button><button data-step="10" class="active">10</button><button data-step="50">50</button>
+        </div>
+        <p class="small muted" style="margin:8px 0 0;max-width:260px">Jog fährt relativ (G91) und stellt danach den Gcode-Zustand wieder her. Ungehomte Achsen meldet Klipper mit „Must home axis first“.</p>
+      </div>
+    </div>
+  </section>
+
+  <section><h2>BLTouch / Probe</h2><div class="cmds" id="g-probe"></div></section>
+  <section><h2>Bett-Nivellierung &amp; Mesh</h2><div class="cmds" id="g-mesh"></div></section>
+  <section><h2>Z-Offset (Babystepping)</h2><div class="cmds" id="g-zoff"></div></section>
+  <section><h2>Temperaturen &amp; Lüfter</h2>
+    <div class="row" style="margin-bottom:10px">
+      <label class="small">Düse °C <input id="tExt" type="number" value="205" style="width:80px"></label>
+      <button id="setExt">Setzen</button>
+      <label class="small">Bett °C <input id="tBed" type="number" value="60" style="width:80px"></label>
+      <button id="setBed">Setzen</button>
+    </div>
+    <div class="cmds" id="g-temp"></div></section>
+  <section><h2>Extruder</h2><div class="cmds" id="g-ext"></div></section>
+  <section><h2>System &amp; Diagnose</h2><div class="cmds" id="g-sys"></div></section>
+  <section><h2>Makros aus printer.cfg <span class="tag" id="macroCount">–</span></h2><div class="cmds" id="g-macros"><span class="muted small">Nach Verbindung werden alle [gcode_macro] hier gelistet.</span></div></section>
+</div>
+
+<div class="col side">
+  <section>
+    <h2>Konsole</h2>
+    <div id="console" aria-live="polite"></div>
+    <form class="row" id="cmdForm" style="margin-top:8px">
+      <input type="text" id="cmdInput" list="cmdList" placeholder="G-Code eingeben, z. B. G28 – ↑/↓ Verlauf" autocomplete="off" spellcheck="false">
+      <datalist id="cmdList"></datalist>
+      <button class="primary" type="submit">Senden</button>
+      <button type="button" id="clearCon">Leeren</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Schrauben-Ergebnis (SCREWS_TILT_CALCULATE)</h2>
+    <div id="screws" class="small muted">Noch keine Messung.</div>
+  </section>
+
+  <section>
+    <h2>Bed Mesh <span class="tag" id="meshRange"></span></h2>
+    <div id="mesh"></div>
+    <p class="small muted" id="meshHint" style="margin:6px 0 0">Kein Mesh geladen.</p>
+  </section>
+
+  <section>
+    <h2>Verbindung – Hinweise</h2>
+    <details><summary>Warum ich diese Seite lokal öffnen muss</summary>
+      <p class="small">Die Seite spricht per Websocket direkt mit Moonraker (<code>ws://HOST/websocket</code>). Moonraker erlaubt fremde Herkünfte nur über <code>cors_domains</code> in <code>moonraker.conf</code>. Standard (MainsailOS/KIAUH) enthält <code>*://localhost:*</code> → über <code>python3 -m http.server 8000</code> und <code>http://localhost:8000/klipper_console.html</code> klappt es ohne Änderung.</p>
+      <p class="small">Per Doppelklick (<code>file://</code>) sendet Chrome die Herkunft <code>null</code>. Dafür in <code>moonraker.conf</code> unter <code>[authorization]</code> → <code>cors_domains:</code> eine Zeile <code>null</code> ergänzen und Moonraker neu starten.</p>
+    </details>
+  </section>
+</div>
+</main>
+
+<script>
+"use strict";
+// ---------- Befehlskatalog ----------
+const G = {
+  "g-home": [
+    ["G28","Alle Achsen referenzieren (X, Y, dann Z über BLTouch in Bettmitte bei safe_z_home). Pflicht nach Start/Restart und vor jeder Messung."],
+    ["G28 X","Nur X referenzieren."],["G28 Y","Nur Y referenzieren."],["G28 Z","Nur Z referenzieren (X/Y müssen gehomed sein)."],
+    ["M114","Aktuelle Position ausgeben (Gcode-Koordinaten)."],
+    ["GET_POSITION","Detaillierte Position: Stepper, Kinematik, Gcode-Basis."],
+    ["G90","Absolute Koordinaten."],["G91","Relative Koordinaten."],
+    ["G1 Z10 F600","Auf Z = 10 mm fahren (absolut, 10 mm/s)."],
+    ["G1 X117.5 Y117.5 F6000","Kopf in Bettmitte fahren (235er Bett)."],
+    ["M84","Motoren stromlos schalten – danach ist neue Referenzfahrt nötig."],
+    ["SET_KINEMATIC_POSITION Z=0","⚠ Klipper glaubt Z=0 ohne Homing. Nur zum Freifahren im Notfall.",true],
+  ],
+  "g-probe": [
+    ["BLTOUCH_DEBUG COMMAND=pin_down","Stift ausfahren."],
+    ["BLTOUCH_DEBUG COMMAND=pin_up","Stift einfahren."],
+    ["BLTOUCH_DEBUG COMMAND=touch_mode","Touch-Modus: Stift unten, Signal bei Berührung (für QUERY_PROBE-Test)."],
+    ["BLTOUCH_DEBUG COMMAND=self_test","Selbsttest: Stift fährt mehrfach aus/ein."],
+    ["BLTOUCH_DEBUG COMMAND=reset","Alarm zurücksetzen (rot blinkende BLTouch)."],
+    ["BLTOUCH_DEBUG COMMAND=output_mode_5v","Ausgang 5 V (nur bei echter BLTouch ≥ V3 und 5V-fähigem MCU-Pin)."],
+    ["BLTOUCH_DEBUG COMMAND=output_mode_od","Ausgang Open-Drain (Standard, sicher für 3,3-V-Boards)."],
+    ["BLTOUCH_STORE MODE=5V","Ausgangsmodus dauerhaft im BLTouch speichern (V3+)."],
+    ["QUERY_PROBE","Zustand der Probe: open / TRIGGERED. Test: pin_down, Stift mit Finger hochdrücken → TRIGGERED."],
+    ["PROBE","Eine Messung an aktueller XY-Position (vorher G28)."],
+    ["PROBE_ACCURACY","10 Messungen, Ausgabe Standardabweichung. Gut: < 0,005 mm."],
+    ["PROBE_CALIBRATE","Z-Offset per Papiertest bestimmen (vorher G28). TESTZ-Panel erscheint oben."],
+    ["SAVE_CONFIG","Ergebnis in printer.cfg schreiben und Klipper neu starten.",true],
+  ],
+  "g-mesh": [
+    ["SCREWS_TILT_CALCULATE","Misst an allen Bettschrauben, gibt Drehrichtung/-menge aus (braucht [screws_tilt_adjust])."],
+    ["BED_MESH_CALIBRATE PROFILE=default","Bed Mesh messen (vorher G28, Bett aufgeheizt)."],
+    ["BED_MESH_CALIBRATE ADAPTIVE=1","Nur im Bereich des aktuellen Drucks messen (braucht exclude_object im Slicer)."],
+    ["BED_MESH_PROFILE LOAD=default","Gespeichertes Profil laden."],
+    ["BED_MESH_PROFILE SAVE=default","Aktuelles Mesh unter Namen speichern (dann SAVE_CONFIG)."],
+    ["BED_MESH_PROFILE REMOVE=default","Profil löschen (dann SAVE_CONFIG)."],
+    ["BED_MESH_CLEAR","Mesh-Kompensation abschalten."],
+    ["BED_MESH_OUTPUT","Mesh-Werte als Tabelle in die Konsole."],
+    ["Z_TILT_ADJUST","Nur bei 2 Z-Motoren mit [z_tilt]."],
+    ["SAVE_CONFIG","Mesh/Offsets dauerhaft speichern, Neustart.",true],
+  ],
+  "g-zoff": [
+    ["SET_GCODE_OFFSET Z_ADJUST=-0.05 MOVE=1","Düse 0,05 mm näher ans Bett (live, auch während Druck)."],
+    ["SET_GCODE_OFFSET Z_ADJUST=-0.01 MOVE=1","Düse 0,01 mm näher."],
+    ["SET_GCODE_OFFSET Z_ADJUST=+0.01 MOVE=1","Düse 0,01 mm weiter weg."],
+    ["SET_GCODE_OFFSET Z_ADJUST=+0.05 MOVE=1","Düse 0,05 mm weiter weg."],
+    ["SET_GCODE_OFFSET Z=0 MOVE=1","Babystep-Offset zurücksetzen."],
+    ["Z_OFFSET_APPLY_PROBE","Aktuellen Babystep in den Probe-z_offset übernehmen (dann SAVE_CONFIG)."],
+  ],
+  "g-temp": [
+    ["M104 S205&#10;M140 S60","Vorheizen PLA (205/60)."],
+    ["M104 S235&#10;M140 S80","Vorheizen PETG (235/80)."],
+    ["M109 S205","Düse auf 205 °C, warten."],["M190 S60","Bett auf 60 °C, warten."],
+    ["TURN_OFF_HEATERS","Alle Heizungen aus."],
+    ["M106 S255","Bauteillüfter 100 %."],["M106 S128","Bauteillüfter 50 %."],["M107","Bauteillüfter aus."],
+    ["M105","Temperaturen abfragen."],
+    ["PID_CALIBRATE HEATER=extruder TARGET=210","PID-Tuning Hotend (~5 min), dann SAVE_CONFIG."],
+    ["PID_CALIBRATE HEATER=heater_bed TARGET=60","PID-Tuning Bett (~10 min), dann SAVE_CONFIG."],
+  ],
+  "g-ext": [
+    ["M83&#10;G1 E10 F300","10 mm extrudieren (Düse muss ≥ min_extrude_temp sein)."],
+    ["M83&#10;G1 E50 F300","50 mm extrudieren (Filament laden/spülen)."],
+    ["M83&#10;G1 E-10 F1800","10 mm zurückziehen."],
+    ["M83&#10;G1 E-80 F1800","80 mm zurückziehen (Bowden entladen)."],
+    ["SET_PRESSURE_ADVANCE ADVANCE=0.04","Pressure Advance setzen (DD ≈ 0,02–0,06, Bowden ≈ 0,4–0,8)."],
+    ["M221 S100","Flussrate 100 %."],["M220 S100","Geschwindigkeitsfaktor 100 %."],
+  ],
+  "g-sys": [
+    ["STATUS","Klipper-Status."],["HELP","Alle verfügbaren Befehle inkl. Makros auflisten."],
+    ["QUERY_ENDSTOPS","Endschalter-Zustände."],["M115","Firmware-Info."],
+    ["PAUSE","Druck pausieren."],["RESUME","Druck fortsetzen."],["CANCEL_PRINT","Druck abbrechen."],
+    ["RESTART","Klipper-Host neu starten (Konfig neu laden).",true],
+    ["FIRMWARE_RESTART","MCU + Klipper neu starten (nach Not-Aus / Fehler).",true],
+  ],
+};
+const CONFIRM = /^(SAVE_CONFIG|RESTART|FIRMWARE_RESTART|SET_KINEMATIC_POSITION|CANCEL_PRINT|M112)/;
+
+function esc(s){return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function decode(s){const t=document.createElement("textarea");t.innerHTML=s;return t.value}
+function mkCmd(gc,info,danger){
+  const b=document.createElement("button");
+  b.className="cmd"+(danger?" danger":"");
+  const raw=decode(gc);
+  b.dataset.gc=raw;
+  b.innerHTML=`<code>${esc(raw).replace(/\n/g," ⏎ ").replace(/([=_])/g,"$1<wbr>")}</code><span>${esc(info)}</span>`;
+  b.title=info;
+  return b;
+}
+for(const [id,list] of Object.entries(G)){
+  const el=document.getElementById(id);
+  for(const [gc,info,d] of list) el.appendChild(mkCmd(gc,info,d));
+}
+
+// ---------- Konsole ----------
+const con=document.getElementById("console");
+function log(text,cls){
+  const atBottom=con.scrollHeight-con.scrollTop-con.clientHeight<40;
+  const d=document.createElement("div");
+  if(cls) d.className=cls;
+  const t=new Date().toLocaleTimeString("de-DE");
+  d.textContent=`${t}  ${text}`;
+  con.appendChild(d);
+  while(con.childElementCount>1500) con.firstChild.remove();
+  if(atBottom) con.scrollTop=con.scrollHeight;
+}
+document.getElementById("clearCon").onclick=()=>{con.innerHTML=""};
+
+// ---------- Websocket / JSON-RPC ----------
+let ws=null, rid=1, pending=new Map(), reconnectTimer=null, infoTimer=null, wantConnected=false;
+const state={};
+const hostEl=document.getElementById("host");
+try{const h=localStorage.getItem("kc_host"); if(h) hostEl.value=h;}catch(e){}
+
+function setWs(txt,cls){document.getElementById("wsState").textContent=txt;document.getElementById("wsDot").className="dot "+(cls||"")}
+function setK(txt,cls){document.getElementById("kState").textContent="Klippy: "+txt;document.getElementById("kDot").className="dot "+(cls||"")}
+
+function rpc(method,params){
+  return new Promise((resolve,reject)=>{
+    if(!ws||ws.readyState!==1) return reject(new Error("Nicht verbunden"));
+    const id=rid++;
+    pending.set(id,{resolve,reject});
+    ws.send(JSON.stringify({jsonrpc:"2.0",method,params:params||{},id}));
+  });
+}
+
+function connect(){
+  wantConnected=true;
+  clearTimeout(reconnectTimer);
+  if(ws){try{ws.onclose=null;ws.close()}catch(e){}}
+  const host=hostEl.value.trim().replace(/^https?:\/\//,"").replace(/\/$/,"");
+  try{localStorage.setItem("kc_host",host)}catch(e){}
+  setWs("verbinde …","warn");
+  try{ ws=new WebSocket(`ws://${host}/websocket`); }
+  catch(e){ setWs("Fehler","err"); log("Websocket-Fehler: "+e.message,"err"); return; }
+  ws.onopen=async()=>{
+    setWs("verbunden","ok"); log(`Verbunden mit ${host}`,"sys");
+    document.getElementById("connectBtn").textContent="Neu verbinden";
+    try{ await rpc("server.connection.identify",{client_name:"klipper-konsole",version:"1.0",type:"web",url:location.href}); }catch(e){}
+    try{
+      const h=await rpc("server.gcode_store",{count:60});
+      for(const g of (h.gcode_store||[])) log((g.type==="command"?"> ":"")+g.message, g.type==="command"?"sent":(g.message.startsWith("!!")?"err":""));
+    }catch(e){}
+    checkKlippy();
+  };
+  ws.onmessage=(ev)=>{
+    let m; try{m=JSON.parse(ev.data)}catch(e){return}
+    if(m.id!==undefined && pending.has(m.id)){
+      const p=pending.get(m.id); pending.delete(m.id);
+      if(m.error) p.reject(new Error(m.error.message||JSON.stringify(m.error))); else p.resolve(m.result);
+      return;
+    }
+    switch(m.method){
+      case "notify_gcode_response": for(const s of m.params) log(s, s.startsWith("!!")?"err":(s.startsWith("//")?"":"ok")); break;
+      case "notify_status_update": merge(m.params[0]); break;
+      case "notify_klippy_ready": log("Klippy bereit","sys"); checkKlippy(); break;
+      case "notify_klippy_shutdown": setK("shutdown","err"); log("Klippy shutdown – FIRMWARE_RESTART nötig","err"); break;
+      case "notify_klippy_disconnected": setK("getrennt","err"); log("Klippy getrennt","sys"); scheduleInfo(); break;
+    }
+  };
+  ws.onerror=()=>{ log(`Websocket-Fehler zu ws://${host}/websocket – Host erreichbar? CORS (siehe Hinweise)?`,"err"); };
+  ws.onclose=(ev)=>{
+    setWs("getrennt","err"); setK("–","");
+    for(const p of pending.values()) p.reject(new Error("Verbindung getrennt")); pending.clear();
+    if(wantConnected){ log(`Verbindung getrennt (Code ${ev.code}) – neuer Versuch in 3 s`,"sys"); reconnectTimer=setTimeout(connect,3000); }
+  };
+}
+
+function scheduleInfo(){clearTimeout(infoTimer);infoTimer=setTimeout(checkKlippy,2000)}
+async function checkKlippy(){
+  try{
+    const info=await rpc("printer.info");
+    if(info.state==="ready"){ setK("bereit","ok"); await subscribe(); }
+    else{
+      setK(info.state,info.state==="error"||info.state==="shutdown"?"err":"warn");
+      if(info.state_message) log(info.state_message.trim(),info.state==="startup"?"sys":"err");
+      scheduleInfo();
+    }
+  }catch(e){ setK("nicht erreichbar","err"); scheduleInfo(); }
+}
+
+async function subscribe(){
+  const list=(await rpc("printer.objects.list")).objects||[];
+  const want={toolhead:["position","homed_axes","axis_maximum"],extruder:["temperature","target"],heater_bed:["temperature","target"],
+    gcode_move:["homing_origin","gcode_position"],print_stats:["state","filename"],bed_mesh:null,manual_probe:null,
+    screws_tilt_adjust:null,probe:["last_query","last_z_result"],webhooks:["state","state_message"]};
+  const objects={};
+  for(const [k,v] of Object.entries(want)) if(list.includes(k)) objects[k]=v;
+  if(!list.includes("probe") && list.includes("bltouch")) objects["bltouch"]=null;
+  const r=await rpc("printer.objects.subscribe",{objects});
+  merge(r.status||{});
+  // Makros
+  const macros=list.filter(o=>o.startsWith("gcode_macro ")).map(o=>o.slice(12)).filter(n=>!n.startsWith("_")).sort();
+  const mEl=document.getElementById("g-macros"); mEl.innerHTML="";
+  document.getElementById("macroCount").textContent=macros.length+" Makros";
+  for(const n of macros) mEl.appendChild(mkCmd(n,/START|END|PRINT/.test(n)?"Druck-Makro":"Makro aus printer.cfg",/SAVE|RESTART/.test(n)));
+  // Autocomplete
+  try{
+    const help=await rpc("printer.gcode.help");
+    const dl=document.getElementById("cmdList"); dl.innerHTML="";
+    for(const [k,v] of Object.entries(help)){const o=document.createElement("option");o.value=k;o.label=v;dl.appendChild(o)}
+  }catch(e){}
+}
+
+function merge(diff){
+  for(const [k,v] of Object.entries(diff)){ state[k]=Object.assign(state[k]||{},v); }
+  render(Object.keys(diff));
+}
+const f=(x,n=1)=>x==null||isNaN(x)?"–":Number(x).toFixed(n);
+function render(keys){
+  const s=state;
+  if(s.extruder) document.getElementById("sExt").textContent=`${f(s.extruder.temperature)} / ${f(s.extruder.target,0)} °C`;
+  if(s.heater_bed) document.getElementById("sBed").textContent=`${f(s.heater_bed.temperature)} / ${f(s.heater_bed.target,0)} °C`;
+  if(s.gcode_move&&s.gcode_move.gcode_position){const p=s.gcode_move.gcode_position;document.getElementById("sPos").textContent=`${f(p[0])} ${f(p[1])} ${f(p[2],2)}`}
+  if(s.toolhead){const h=s.toolhead.homed_axes||"";const el=document.getElementById("sHomed");el.textContent=h?h.toUpperCase():"nein";el.style.color=h==="xyz"?"var(--ok)":"var(--warn)"}
+  if(s.gcode_move&&s.gcode_move.homing_origin) document.getElementById("sZoff").textContent=f(s.gcode_move.homing_origin[2],3)+" mm";
+  if(s.print_stats) document.getElementById("sPrint").textContent=s.print_stats.state||"–";
+  if(s.probe){document.getElementById("sProbe").textContent=s.probe.last_query?"TRIGGERED":"offen"}
+  if(s.bed_mesh){document.getElementById("sMesh").textContent=s.bed_mesh.profile_name||"keins"; if(keys.includes("bed_mesh")) drawMesh()}
+  if(s.manual_probe){
+    const box=document.getElementById("testz");
+    box.classList.toggle("active",!!s.manual_probe.is_active);
+    if(s.manual_probe.is_active) document.getElementById("tzPos").textContent=`Z = ${f(s.manual_probe.z_position,3)}`;
+  }
+  if(s.screws_tilt_adjust && keys.includes("screws_tilt_adjust")) drawScrews();
+}
+
+function drawScrews(){
+  const st=state.screws_tilt_adjust, el=document.getElementById("screws");
+  const r=st.results||{}; const names=Object.keys(r).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  if(!names.length){el.innerHTML='<span class="muted">Noch keine Messung.</span>';return}
+  let h='<table><thead><tr><th>Schraube</th><th>Z [mm]</th><th>Drehen</th><th>Richtung</th></tr></thead><tbody>';
+  for(const n of names){const x=r[n];
+    const turn=x.is_base?"Basis":x.adjust;
+    const dir=x.is_base?"–":(x.sign==="CW"?"↻ im Uhrzeigersinn":"↺ gegen Uhrzeigersinn");
+    const [hh,mm]=(x.adjust||"00:00").split(":").map(Number); const bad=!x.is_base&&(hh>0||mm>5);
+    h+=`<tr><td>${esc(n)}</td><td>${f(x.z,4)}</td><td style="font-weight:600;color:${x.is_base?"var(--muted)":bad?"var(--warn)":"var(--ok)"}">${esc(turn)}</td><td>${dir}</td></tr>`;}
+  h+='</tbody></table><p class="small muted" style="margin:6px 0 0">01:20 = 1 volle Umdrehung + 20 Minuten (1/3 Umdrehung). Ziel: alle ≤ 00:05.</p>';
+  if(st.error) h+=`<p class="small" style="color:var(--err)">Abweichung über max_deviation (${f(st.max_deviation,2)} mm).</p>`;
+  el.innerHTML=h;
+}
+
+function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+function drawMesh(){
+  const bm=state.bed_mesh, el=document.getElementById("mesh");
+  const z=bm&&bm.probed_matrix; const hint=document.getElementById("meshHint");
+  if(!z||!z.length||!z[0].length||!bm.profile_name&&z.length<2){hint.textContent="Kein Mesh geladen.";document.getElementById("meshRange").textContent="";if(window.Plotly)Plotly.purge(el);return}
+  const ny=z.length,nx=z[0].length,[x0,y0]=bm.mesh_min,[x1,y1]=bm.mesh_max;
+  const xs=[...Array(nx)].map((_,i)=>x0+(x1-x0)*i/Math.max(nx-1,1));
+  const ys=[...Array(ny)].map((_,j)=>y0+(y1-y0)*j/Math.max(ny-1,1));
+  const flat=z.flat(), mn=Math.min(...flat), mx=Math.max(...flat), rng=mx-mn;
+  document.getElementById("meshRange").textContent=`Spanne ${rng.toFixed(3)} mm`;
+  hint.textContent=`Profil „${bm.profile_name||"–"}“, ${nx}×${ny} Punkte. Spanne < 0,1 mm sehr gut, < 0,2 mm ok, > 0,3 mm Schrauben nachstellen.`;
+  if(!window.Plotly){ // Fallback ohne Internet: farbige Tabelle, Y oben = hinten
+    const lim0=Math.max(Math.abs(mn),Math.abs(mx),0.05);
+    const col=v=>{const t=Math.max(-1,Math.min(1,v/lim0));const a=Math.abs(t)*0.85;return t>=0?`rgba(198,40,40,${a})`:`rgba(31,111,235,${a})`};
+    let h='<table class="mtab"><tbody>';
+    for(let j=ny-1;j>=0;j--){h+='<tr>';for(let i=0;i<nx;i++){const v=z[j][i];h+=`<td style="background:${col(v)}" title="X ${xs[i].toFixed(1)} Y ${ys[j].toFixed(1)}">${v.toFixed(3)}</td>`}h+='</tr>'}
+    el.style.height="auto"; el.innerHTML=h+'</tbody></table>'; return}
+  const lim=Math.max(Math.abs(mn),Math.abs(mx),0.05);
+  const txt=cssVar("--text"),grid=cssVar("--border");
+  Plotly.react(el,[{type:"heatmap",x:xs,y:ys,z,zmin:-lim,zmax:lim,colorscale:"RdBu",reversescale:true,
+    text:z.map(r=>r.map(v=>v.toFixed(3))),texttemplate:"%{text}",textfont:{size:10},
+    hovertemplate:"X %{x:.1f} · Y %{y:.1f}<br>Z %{z:.4f} mm<extra></extra>",
+    colorbar:{title:{text:"Z [mm]",side:"right",font:{color:txt}},thickness:12,outlinewidth:0,tickfont:{color:txt}}}],
+    {margin:{l:46,r:10,t:8,b:40},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",
+     font:{family:"-apple-system,Inter,sans-serif",size:12,color:txt},
+     xaxis:{title:"X [mm]",gridcolor:grid,zeroline:false,constrain:"domain"},
+     yaxis:{title:"Y [mm]",gridcolor:grid,zeroline:false,scaleanchor:"x"}},
+    {displayModeBar:false,responsive:true});
+}
+
+// ---------- Senden ----------
+async function send(script){
+  script=script.trim(); if(!script) return;
+  const first=script.split("\n")[0].toUpperCase();
+  if(CONFIRM.test(first) && !confirm(`„${script.replace(/\n/g," ⏎ ")}“ wirklich ausführen?`)) return;
+  log("> "+script.replace(/\n/g," ⏎ "),"sent");
+  try{ await rpc("printer.gcode.script",{script}); }
+  catch(e){ log("Fehler: "+e.message,"err"); }
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button[data-gc]"); if(!b) return;
+  send(decode(b.dataset.gc));
+});
+let step=10;
+document.getElementById("stepSeg").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-step]"); if(!b) return;
+  step=parseFloat(b.dataset.step);
+  for(const x of document.querySelectorAll("#stepSeg button")) x.classList.toggle("active",x===b);
+});
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button[data-jog]"); if(!b) return;
+  const ax=b.dataset.jog, d=parseFloat(b.dataset.dir)*step, fr=ax==="Z"?600:6000;
+  send(`SAVE_GCODE_STATE NAME=_ui_jog\nG91\nG1 ${ax}${d} F${fr}\nRESTORE_GCODE_STATE NAME=_ui_jog`);
+});
+document.getElementById("setExt").onclick=()=>send("M104 S"+(parseFloat(document.getElementById("tExt").value)||0));
+document.getElementById("setBed").onclick=()=>send("M140 S"+(parseFloat(document.getElementById("tBed").value)||0));
+document.getElementById("estop").onclick=async()=>{
+  log("NOT-AUS gesendet","err");
+  try{await rpc("printer.emergency_stop")}catch(e){log("Not-Aus fehlgeschlagen: "+e.message,"err")}
+};
+const hist=[];let hi=-1;
+const inp=document.getElementById("cmdInput");
+document.getElementById("cmdForm").onsubmit=e=>{e.preventDefault();const v=inp.value;if(!v.trim())return;hist.unshift(v);hi=-1;inp.value="";send(v)};
+inp.addEventListener("keydown",e=>{
+  if(e.key==="ArrowUp"&&hist.length){hi=Math.min(hi+1,hist.length-1);inp.value=hist[hi];e.preventDefault()}
+  if(e.key==="ArrowDown"){hi=Math.max(hi-1,-1);inp.value=hi<0?"":hist[hi];e.preventDefault()}
+});
+document.getElementById("connectBtn").onclick=connect;
+hostEl.addEventListener("keydown",e=>{if(e.key==="Enter")connect()});
+document.getElementById("themeBtn").onclick=()=>{
+  const r=document.documentElement, cur=r.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+  r.dataset.theme=cur==="dark"?"light":"dark"; try{localStorage.setItem("kc_theme",r.dataset.theme)}catch(e){}
+  if(state.bed_mesh) drawMesh();
+};
+try{const t=localStorage.getItem("kc_theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
+connect();
+</script>
+</body>
+</html>
