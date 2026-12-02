@@ -357,7 +357,7 @@ function connect(){
   setWs("verbinde …","warn");
   try{ ws=new WebSocket(`ws://${host}/websocket`); }
   catch(e){ setWs("Fehler","err"); log("Websocket-Fehler: "+e.message,"err"); return; }
-  ws.onopen=async()=>{
+  ws.onopen=async()=>{ diagDone=false;
     setWs("verbunden","ok"); log(`Verbunden mit ${host}`,"sys");
     document.getElementById("connectBtn").textContent="Neu verbinden";
     try{ await rpc("server.connection.identify",{client_name:"klipper-konsole",version:"1.0",type:"web",url:location.href}); }catch(e){}
@@ -382,7 +382,7 @@ function connect(){
       case "notify_klippy_disconnected": setK("getrennt","err"); log("Klippy getrennt","sys"); scheduleInfo(); break;
     }
   };
-  ws.onerror=()=>{ log(`Websocket-Fehler zu ws://${host}/websocket – Host erreichbar? CORS (siehe Hinweise)?`,"err"); };
+  ws.onerror=()=>{ log(`Websocket-Fehler zu ws://${host}/websocket`,"err"); diagnose(host); };
   ws.onclose=(ev)=>{
     setWs("getrennt","err"); setK("–","");
     for(const p of pending.values()) p.reject(new Error("Verbindung getrennt")); pending.clear();
@@ -390,6 +390,26 @@ function connect(){
   };
 }
 
+let diagDone=false;
+async function diagnose(host){
+  if(diagDone) return; diagDone=true;
+  const origin=location.protocol==="file:"?"null (Datei per Doppelklick geöffnet)":location.origin;
+  log(`Diagnose – Herkunft dieser Seite: ${origin}`,"sys");
+  if(location.protocol==="https:"){log("→ Seite läuft über https: Chrome blockiert ws:// (Mixed Content). Seite lokal oder über http öffnen.","err");return}
+  let reachable=false, cors=false;
+  try{ await fetch(`http://${host}/server/info`,{mode:"no-cors",cache:"no-store"}); reachable=true; }catch(e){}
+  if(reachable){ try{ const r=await fetch(`http://${host}/server/info`,{cache:"no-store"}); cors=r.ok; }catch(e){} }
+  if(!reachable){
+    log(`→ ${host} ist von diesem Browser aus NICHT erreichbar. Prüfen: gleiches WLAN/kein VPN, IP stimmt (Mainsail öffnet unter http://${host}?), Chrome-Berechtigung „Zugriff auf lokales Netzwerk“ für diese Seite erlauben (Schloss-Symbol links in der Adressleiste).`,"err");
+  }else if(!cors){
+    log(`→ Drucker erreichbar, aber Moonraker lehnt die Herkunft „${location.protocol==="file:"?"null":location.origin}“ ab (CORS).`,"err");
+    log(location.protocol==="file:"
+      ? "Lösung: In Mainsail → Maschine → moonraker.conf unter [authorization] bei cors_domains: eine Zeile   null   ergänzen → Speichern & Neustart. Oder Seite über start_mac.command (http://localhost:8000) öffnen."
+      : `Lösung: In Mainsail → Maschine → moonraker.conf unter [authorization] bei cors_domains: die Zeile   ${location.origin}   ergänzen → Speichern & Neustart.`,"err");
+  }else{
+    log("→ HTTP-API erreichbar und CORS ok, nur der Websocket scheitert. nginx-Proxy für /websocket prüfen oder Moonraker-Log ansehen.","err");
+  }
+}
 function scheduleInfo(){clearTimeout(infoTimer);infoTimer=setTimeout(checkKlippy,2000)}
 async function checkKlippy(){
   try{
