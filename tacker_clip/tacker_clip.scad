@@ -102,6 +102,10 @@ module clip() {
     linear_extrude(height = thick) clip2d();
 }
 
+// Platte zentriert um den Ursprung (Ender 3: 220 x 220 mm Bett)
+n_cols = min(cols, count);
+n_rows = ceil(count / cols);
 for (i = [0 : count - 1])
-    translate([(i % cols) * spacing_x, floor(i / cols) * spacing_y, 0])
+    translate([(i % cols - (n_cols - 1)/2) * spacing_x,
+               (floor(i / cols) - (n_rows - 1)/2) * spacing_y - total_h/2, 0])
         clip();
