@@ -20,7 +20,7 @@ openscad -o batch.stl -D count=30 tacker_clip.scad
 ```
 
 ## Ender 3 + Klipper
-- `tacker_clip_16mm_20stk_ender3_klipper_PLA.gcode`: fertig geslict (PrusaSlicer 2.7), Platte zentriert bei 117,5/117,5, belegt X 17–218 / Y 24–211 inkl. Skirt.
+- `tacker_clip_16mm_{1,20}stk_ender3v2_klipper_PLA_0.6mm.gcode`: 0,6-mm-Düse, Bowden (4 mm Rückzug), 0,3 mm Schicht, Platte zentriert bei 117,5/112,5.
   ≈ 2 h 26 min, ≈ 32 g PLA (≈ 1,6 g/Clip).
 - Start/Ende über Makros `START_PRINT BED_TEMP=60 EXTRUDER_TEMP=210` / `END_PRINT` – Namen ggf. an eigene `printer.cfg` anpassen.
 - Rückzug 1 mm (Direct Drive). Bei Bowden in `ender3_klipper_pla.ini` `retract_length = 4` setzen und neu slicen:
